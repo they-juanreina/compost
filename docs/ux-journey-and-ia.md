@@ -214,6 +214,7 @@ The column that matters most for design is **Solver**: it tells the UI who is ac
 |---|---|---|---|---|
 | Create a highlight (anchor a span) | 🧑 | `compost create highlight` | **Drag-to-highlight** (M1 hero) — select-to-highlight in the local player (ADR 0007, #124) | M1 |
 | Create a code (definition + evidence) | 🧑 | `compost create code` | Code authoring | M1 |
+| Add / remove evidence on an existing code | 🧑 (🤖 only while the code is a `[draft]`) | `compost code add\|remove <code> --evidence H-…`, `compost code assign --file … [--apply]` (many codes, preview first) | None yet — CLI or agent. The codebook page (#126) would wrap it | — |
 | Suggest glossary terms | ⚙️ `[draft]` | `compost tag` | Glossary suggestions `[draft]` | M2 |
 | Cluster highlights into draft codes | ⚙️ `[draft]` | `compost code` | AI code suggestions `[draft]` | M2 |
 | Cross-session similarity scan → draft codes | ⚙️ `[draft]` | `compost rescan` | "Find related" suggestions | M3 |

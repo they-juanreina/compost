@@ -140,6 +140,73 @@ function themeEvidenceTool(op: 'add' | 'remove'): ToolDef {
 }
 
 /**
+ * `compost_code_add` / `compost_code_remove` / `compost_code_assign` — the MCP
+ * names of `compost code add|remove|assign`. aiAuthored: the update event
+ * records Claude Code as the `ai` actor. Whether that actor may edit at all is
+ * decided in the core (`cli/src/lib/codeEvidence.ts`), which refuses an AI edit
+ * to an endorsed code; the description tells the agent what to do with that.
+ */
+const CODE_EVIDENCE_GATE =
+  'Allowed only while the code is still an AI [draft]: on an endorsed code (endorsed by a researcher, or researcher-authored) the call is refused — do not retry; give the researcher the highlight ids and why, and let them run `compost code add|remove|assign` themselves.'
+
+function codeEvidenceTool(op: 'add' | 'remove'): ToolDef {
+  return {
+    name: `compost_code_${op}`,
+    description:
+      op === 'add'
+        ? `Add highlights as evidence to an EXISTING code (e.g. highlights from a session coded after the code was created). Recorded as one update event with you as the AI actor; the code's id and trust state do not change. ${CODE_EVIDENCE_GATE} Unknown or archived highlight ids are refused. Adding what is already there changes nothing (status: unchanged). For many codes at once use compost_code_assign.`
+        : `Remove highlights from an EXISTING code's evidence. Recorded as one update event with you as the AI actor; the code's id and trust state do not change. ${CODE_EVIDENCE_GATE} Removing what is not there changes nothing (status: unchanged).`,
+    readOnly: false,
+    aiAuthored: true,
+    inputSchema: {
+      type: 'object',
+      required: ['code', 'evidence'],
+      properties: {
+        code: str(
+          'Code id (C-<codebook>/<slug> or bare C-<slug>, from compost_list kind=code) or SHA256 prefix',
+        ),
+        evidence: str(`Comma-separated highlight ids to ${op}, e.g. H-101,H-104`),
+        seed: str('Seed'),
+        model: str('Your model id for provenance (e.g. claude-opus-4-8); defaults to claude-code'),
+      },
+    },
+    toArgv: (a) => [
+      'code',
+      op,
+      String(a.code),
+      '--evidence',
+      String(a.evidence),
+      ...(a.seed ? ['--seed', String(a.seed)] : []),
+    ],
+  }
+}
+
+const codeAssignTool: ToolDef = {
+  name: 'compost_code_assign',
+  description: `Add / remove evidence on MANY existing codes from a JSON file: an array of { "code": <ref>, "add": [H-ids], "remove": [H-ids] }. Without apply it is a preview (status: preview, nothing written) — show the researcher the preview before applying. Every entry is checked first; one unknown code or highlight refuses the whole file. With apply=true each changed code gets one update event with you as the AI actor, all in one transaction. ${CODE_EVIDENCE_GATE}`,
+  readOnly: false,
+  aiAuthored: true,
+  inputSchema: {
+    type: 'object',
+    required: ['file'],
+    properties: {
+      file: str('Path to the assignments JSON file'),
+      apply: { type: 'boolean', description: 'Record the changes (default false: preview only)' },
+      seed: str('Seed'),
+      model: str('Your model id for provenance (e.g. claude-opus-4-8); defaults to claude-code'),
+    },
+  },
+  toArgv: (a) => [
+    'code',
+    'assign',
+    '--file',
+    String(a.file),
+    ...(a.apply === true ? ['--apply'] : []),
+    ...(a.seed ? ['--seed', String(a.seed)] : []),
+  ],
+}
+
+/**
  * MCP tools mirror the CLI subcommand contracts and execute the same `compost`
  * binary — no logic is duplicated. Read-only vs mutation is declared per tool.
  */
@@ -411,6 +478,9 @@ export const TOOLS: ToolDef[] = [
   },
   themeEvidenceTool('add'),
   themeEvidenceTool('remove'),
+  codeEvidenceTool('add'),
+  codeEvidenceTool('remove'),
+  codeAssignTool,
   {
     name: 'compost_create_memo',
     description:

@@ -278,7 +278,8 @@ interface CreateRow {
 
 /**
  * Extract codings from a seed's event log. Machine codings come from named `code`
- * create events (actor ai/agent) via their `evidence` highlight ids; unnamed
+ * events by an ai/agent actor — the `evidence` highlight ids of a create, plus
+ * those a later evidence `update` added and the code still holds; unnamed
  * cluster codes (similarity-scanner `members`) have no shared label and are
  * excluded (counted, never silently dropped). Human codings come from blind
  * `coding` link events (actor researcher, payload.blind === true). Artifacts with
@@ -306,27 +307,60 @@ export function readCodings(eventsDbPath: string): {
     const codings: Coding[] = []
     const excludedUnnamed: Record<string, number> = {}
 
-    const machineRows = db
+    // A machine coding is a highlight an ai/agent actor put on a named code —
+    // at `create`, or later through an evidence `update` (`compost code add`) —
+    // that the code still holds. Evidence a researcher added is not a machine
+    // coding, and a highlight anyone removed no longer counts.
+    const codeRows = db
       .prepare(
-        "SELECT artifact_id, actor_type, payload FROM events WHERE action='create' AND artifact_kind='code' AND actor_type IN ('ai','agent')",
+        "SELECT artifact_id, action, actor_type, payload FROM events WHERE artifact_kind='code' AND action IN ('create','update') ORDER BY ts, id",
       )
-      .all() as CreateRow[]
-    for (const row of machineRows) {
+      .all() as Array<CreateRow & { action: string }>
+    interface CodeFold {
+      code: string | undefined
+      codebook: string
+      hasUnits: boolean
+      /** highlight id → whether a machine actor added it */
+      units: Map<string, boolean>
+    }
+    const folds = new Map<string, CodeFold>()
+    for (const row of codeRows) {
       if (archived.has(row.artifact_id)) continue
       const p = safeParse(row.payload)
-      const code = typeof p.name === 'string' ? p.name : undefined
-      const units = (p.evidence ?? p.members) as unknown
-      const codebook = typeof p.codebook_id === 'string' ? p.codebook_id : DEFAULT_CODEBOOK_ID
-      if (code === undefined) {
-        // Unnamed cluster — tallied (never silently dropped) under its own frame.
-        if (Array.isArray(units) && units.length > 0) {
-          excludedUnnamed[codebook] = (excludedUnnamed[codebook] ?? 0) + 1
+      const machine = row.actor_type === 'ai' || row.actor_type === 'agent'
+      if (row.action === 'create') {
+        const units = (p.evidence ?? p.members) as unknown
+        const fold: CodeFold = {
+          code: typeof p.name === 'string' ? p.name : undefined,
+          codebook: typeof p.codebook_id === 'string' ? p.codebook_id : DEFAULT_CODEBOOK_ID,
+          hasUnits: machine && Array.isArray(units) && units.length > 0,
+          units: new Map(),
         }
+        if (Array.isArray(units)) {
+          for (const u of units) if (typeof u === 'string') fold.units.set(u, machine)
+        }
+        folds.set(row.artifact_id, fold)
         continue
       }
-      if (!Array.isArray(units)) continue
-      for (const u of units) {
-        if (typeof u === 'string') codings.push({ coder: 'machine', unit: u, code, codebook })
+      const fold = folds.get(row.artifact_id)
+      if (fold === undefined || p.field !== 'evidence' || !Array.isArray(p.after)) continue
+      const next = new Map<string, boolean>()
+      for (const u of p.after) {
+        if (typeof u === 'string') next.set(u, fold.units.get(u) ?? machine)
+      }
+      fold.units = next
+    }
+    for (const fold of folds.values()) {
+      if (fold.code === undefined) {
+        // Unnamed cluster — tallied (never silently dropped) under its own frame.
+        if (fold.hasUnits)
+          excludedUnnamed[fold.codebook] = (excludedUnnamed[fold.codebook] ?? 0) + 1
+        continue
+      }
+      for (const [unit, machine] of fold.units) {
+        if (machine) {
+          codings.push({ coder: 'machine', unit, code: fold.code, codebook: fold.codebook })
+        }
       }
     }
 

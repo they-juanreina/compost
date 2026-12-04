@@ -1,3 +1,4 @@
+import type { CodeAssignResult, CodeEvidenceEditResult } from '../lib/codeEvidence.js'
 import type { DoctorReport } from '../lib/doctor.js'
 import type { EvidenceQuote, ListResult, ThemeEvidenceDetail } from '../lib/list.js'
 import type { StatusSnapshot } from '../lib/status.js'
@@ -168,5 +169,55 @@ export function renderThemeEvidenceEdit(
   if (r.not_present.length > 0) lines.push(`  not on theme:    ${refs(r.not_present)}`)
   lines.push(`  evidence now:    ${r.evidence.length > 0 ? refs(r.evidence) : '(none)'}`)
   if (r.warning !== undefined) lines.push(`  ${g.warn} ${r.warning}`)
+  return lines.join('\n')
+}
+
+function codeEvidenceLines(r: CodeEvidenceEditResult, indent: string): string[] {
+  const g = glyphs()
+  const lines: string[] = []
+  if (r.added.length > 0) lines.push(`${indent}added:           ${r.added.join(', ')}`)
+  if (r.removed.length > 0) lines.push(`${indent}removed:         ${r.removed.join(', ')}`)
+  if (r.already_present.length > 0) {
+    lines.push(`${indent}already present: ${r.already_present.join(', ')}`)
+  }
+  if (r.not_present.length > 0) lines.push(`${indent}not on code:     ${r.not_present.join(', ')}`)
+  for (const n of r.cross_lens) {
+    lines.push(`${indent}note: ${n.highlight} is also evidence for ${n.codes.join(', ')}`)
+  }
+  if (r.warning !== undefined) lines.push(`${indent}${g.warn} ${r.warning}`)
+  return lines
+}
+
+/** `compost code add|remove`: what changed, what was already so, and the
+ * code's evidence count now. */
+export function renderCodeEvidenceEdit(
+  r: CodeEvidenceEditResult & { status: string; command: string },
+): string {
+  const g = glyphs()
+  return [
+    r.changed
+      ? `${g.ok} ${r.command} ${r.id} — recorded (event ${r.update_event_id ?? '?'}); the code stays ${r.state}`
+      : `${r.command} ${r.id} — nothing to change (no event recorded)`,
+    ...codeEvidenceLines(r, '  '),
+    `  evidence now:    ${r.evidence.length} highlight(s)`,
+  ].join('\n')
+}
+
+/** `compost code assign`: the preview (default) or the record of what landed. */
+export function renderCodeAssign(r: CodeAssignResult & { status: string }): string {
+  const g = glyphs()
+  const totals = `${r.codes_changed} code(s), +${r.highlights_added} / -${r.highlights_removed} highlight(s)`
+  const lines: string[] = [
+    r.applied
+      ? r.codes_changed > 0
+        ? `${g.ok} code assign — recorded: ${totals}`
+        : 'code assign — nothing to change (no event recorded)'
+      : `code assign — PREVIEW, nothing written. Would change ${totals}`,
+  ]
+  for (const c of r.codes) {
+    lines.push(`  ${c.id} [${c.state}]${c.changed ? '' : ' — no change'}`)
+    lines.push(...codeEvidenceLines(c, '    '))
+  }
+  if (!r.applied && r.codes_changed > 0) lines.push('Re-run with --apply to record this.')
   return lines.join('\n')
 }

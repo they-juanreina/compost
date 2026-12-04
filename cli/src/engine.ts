@@ -72,6 +72,18 @@ export {
   listCodebooks,
   planCodebookMigration,
 } from './lib/codebooks.js'
+// ---- code evidence: add / remove / assign on an existing code
+export {
+  assignCodeEvidence,
+  type CodeAssignment,
+  type CodeAssignResult,
+  type CodeEvidenceDrift,
+  type CodeEvidenceEdit,
+  type CodeEvidenceEditResult,
+  codeEvidenceDrift,
+  editCodeEvidence,
+  parseAssignments,
+} from './lib/codeEvidence.js'
 // ---- low-level event helpers (for callers that compose their own writes)
 export {
   type AiInputBundle,

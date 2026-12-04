@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { CompostError } from '../errors.js'
 import { isCanonicalSession } from './canonicalSessions.js'
+import { codeEvidenceDrift } from './codeEvidence.js'
 import { codeMarkdownPaths } from './codeRefs.js'
 import { type DuplicateIngest, findDuplicateIngests } from './ingestProvenance.js'
 import { countByState, type StateCounts } from './list.js'
@@ -112,6 +113,14 @@ function readSeed(name: string, path: string): SeedStatus {
   if (duplicateIngests.length > 0) {
     warnings.push(
       `${duplicateIngests.length} transcript file(s) ingested into more than one session (same sha256) — see duplicate_ingests`,
+    )
+  }
+  // Hand-edited code evidence: the file readers (saturate) and the ledger
+  // readers (list, agreement) would silently disagree.
+  const drift = codeEvidenceDrift(path)
+  if (drift.length > 0) {
+    warnings.push(
+      `${drift.length} code file(s) list evidence that differs from the ledger (hand-edited?) — run \`compost reindex\` to see which and how to fix`,
     )
   }
   return {
