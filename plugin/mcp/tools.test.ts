@@ -454,6 +454,47 @@ describe('runTool', () => {
     assert.equal(res.content, refusal)
   })
 
+  it('compost_code_add / _remove / _assign map to `compost code add|remove|assign` as the AI actor', () => {
+    for (const op of ['add', 'remove'] as const) {
+      const t = tool(`compost_code_${op}`)
+      assert.ok(MUTATION_TOOLS.includes(t.name), `${t.name} should be a mutation`)
+      assert.equal(t.aiAuthored, true)
+      const schema = t.inputSchema as { required: string[] }
+      assert.deepEqual(schema.required, ['code', 'evidence'])
+      const args = { code: 'C-experience/distrust', evidence: 'H-101,H-104' }
+      assert.deepEqual(t.toArgv(args), [
+        'code',
+        op,
+        'C-experience/distrust',
+        '--evidence',
+        'H-101,H-104',
+      ])
+      assert.deepEqual(t.toArgv({ ...args, seed: 'demo' }).slice(-2), ['--seed', 'demo'])
+      const argv = buildArgv(t, args)
+      assert.ok(argv.includes('--ai'))
+      assert.match(argv[argv.indexOf('--actor-id') + 1] as string, AI_ACTOR_RE)
+      // The gate is the core's decision; the description tells the agent what to do with it.
+      assert.match(t.description, /endorsed code/)
+      assert.match(t.description, /do not retry/)
+    }
+
+    const assign = tool('compost_code_assign')
+    assert.ok(MUTATION_TOOLS.includes(assign.name))
+    assert.equal(assign.aiAuthored, true)
+    // Preview unless the caller asks to apply.
+    assert.deepEqual(assign.toArgv({ file: 'a.json' }), ['code', 'assign', '--file', 'a.json'])
+    assert.deepEqual(assign.toArgv({ file: 'a.json', apply: true, seed: 'demo' }), [
+      'code',
+      'assign',
+      '--file',
+      'a.json',
+      '--apply',
+      '--seed',
+      'demo',
+    ])
+    assert.match(assign.description, /preview/)
+  })
+
   it('invokes the runner with the mapped argv and returns its output', async () => {
     let seen: string[] = []
     const runner: CliRunner = async (argv) => {

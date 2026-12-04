@@ -4,6 +4,42 @@
 
 ### Added
 
+- **`compost code add|remove <code> --evidence <H-ids>`** and **`compost code
+  assign --file <json> [--apply]`** (+ the `compost_code_add` /
+  `compost_code_remove` / `compost_code_assign` MCP tools) — change the
+  highlights an existing code cites. Until now a code's evidence was fixed at
+  `create code`, so highlights from sessions coded later never reached it
+  unless the markdown was hand-edited, which the ledger never saw. Requested
+  from a live study (81 + 9 codes, two new sessions).
+  - One append-only `update` event per code changed (`field: evidence`,
+    before/after), tagged with its actor and visible in `compost blame` and the
+    PROV-O export. The code's `artifact_id` (the hash of its state at creation)
+    and its trust state do not change.
+  - **An AI actor may edit a code only while it is a draft**, as for
+    `theme add`. On an endorsed code the edit is refused in the core with a
+    message telling the agent to hand the list to the researcher. Per-highlight
+    review of AI additions to an endorsed code is not built (#337).
+  - Each added/removed highlight is recorded in the event with its
+    `artifact_id`, so the new reference is not keyed on an `H-` number alone
+    (ADR 0008 §5, reading recorded there).
+  - Unknown codes and unknown or archived highlights are refused. A removal
+    that would leave an in_vivo code with no highlight quoting its name is
+    refused (#268). A highlight already coded under another codebook is
+    reported as a note (`cross_lens`), not refused.
+  - Idempotent: adding what is present or removing what is absent emits no
+    event and writes nothing (`status: unchanged`).
+  - `code assign` takes a JSON array of `{ code, add, remove }`. It is a
+    preview unless `--apply` is passed; every entry is validated first, and the
+    events land in one transaction, so a file is applied whole or not at all.
+  - The code's markdown `evidence:` line is restamped with the event, so
+    `saturate` and the embedding backfill (file readers) agree with `list code
+    --evidence` (ledger).
+- **Hand-edited code evidence is reported.** `compost reindex` lists every code
+  file whose `evidence:` line differs from the ledger (`code_evidence_drift`),
+  with the command that records each difference; `compost status` carries a
+  one-line warning. Nothing is absorbed from the file — the ledger stays
+  canonical.
+
 - **`compost theme add|remove <theme> --evidence <kind:ref,…>`** (+ the
   `compost_theme_add` / `compost_theme_remove` MCP tools) — change the evidence
   set of an existing theme (#335; the "verb first" prerequisite for the theme
@@ -57,6 +93,11 @@
   Refs #334.
 
 ### Changed
+
+- **`compost agreement` follows evidence edits.** Machine codings were read
+  from `code` create events only. They now also include highlights an ai/agent
+  actor later added to a code, and drop highlights since removed. Seeds with no
+  evidence edits produce the same report as before.
 
 - `parseEvidence` (the `kind:ref` parser behind `create theme --evidence`) moved
   from the CLI command into `cli/src/lib/themes.ts`, so `create theme` and

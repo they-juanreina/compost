@@ -131,7 +131,7 @@ function readThemeCodes(seedPath: string, dir: string): Map<string, string[]> {
   return out
 }
 
-interface Frontmatter {
+export interface Frontmatter {
   scalars: Map<string, string>
   arrays: Map<string, string[]>
 }
@@ -149,7 +149,7 @@ function readFrontmatters(dir: string): Frontmatter[] {
   return out
 }
 
-function parseFrontmatter(content: string): Frontmatter | null {
+export function parseFrontmatter(content: string): Frontmatter | null {
   const match = content.match(/^---\n([\s\S]*?)\n---/)
   if (match === null) return null
   const scalars = new Map<string, string>()

@@ -87,7 +87,7 @@ function nextMemoId(dir: string): string {
  * still reduce to nothing and raise the same INVALID_INPUT — the name needs at
  * least one transliterable character.
  */
-function slug(name: string): string {
+export function slug(name: string): string {
   const s = name
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '') // strip combining diacritical marks U+0300-U+036F
@@ -392,7 +392,7 @@ export function resolveCodebookId(seedPath: string, ref: string | undefined): st
 
 /** The declared stance of a codebook. CB-primary is always inductive (and has
  * no artifact to read); other frames are read from their codebook artifact. */
-function codebookStance(seedPath: string, codebookId: string): CodebookStance {
+export function codebookStance(seedPath: string, codebookId: string): CodebookStance {
   if (codebookId === DEFAULT_CODEBOOK_ID) return 'inductive'
   // includeArchived: resolveCodebookId resolves a rejected codebook's id from
   // its create event, so a code can still be created under it — the in_vivo
@@ -409,7 +409,7 @@ function codebookStance(seedPath: string, codebookId: string): CodebookStance {
 /** The verbatim body text of a highlight (`highlights/<id>.md` after its
  * frontmatter). Empty string when the highlight has no file (event-only) or no
  * body — verbatimIncludes then simply won't match. */
-function readHighlightBody(seedPath: string, highlightId: string): string {
+export function readHighlightBody(seedPath: string, highlightId: string): string {
   const path = join(seedPath, 'highlights', `${highlightId}.md`)
   if (!existsSync(path)) return ''
   const content = readFileSync(path, 'utf8')
@@ -1115,6 +1115,64 @@ export function updateArtifact(
       update_event_id: update.id,
       parent_event_id: expectedParent,
     }
+  } finally {
+    events.close()
+  }
+}
+
+/** One guarded field patch in an `updateArtifactsGuarded` batch. */
+export interface GuardedPatch {
+  artifactKind: string
+  artifactId: string
+  /** The `last_event` of the snapshot this patch was computed from. */
+  expectedParent: string
+  field: string
+  before?: unknown
+  after: unknown
+  /** Extra audit context stored beside the patch; never applied by the reducer. */
+  detail?: Record<string, unknown>
+}
+
+/**
+ * `updateArtifact`'s guarded write for several artifacts at once: every patch
+ * lands, each chained to the snapshot it was computed from, or none does. The
+ * parent checks and the appends share one IMMEDIATE transaction, so a batch
+ * (`compost code assign`) can never be half-recorded, and no patch is applied
+ * to a state its caller did not see. A moved artifact is a `CONFLICT` naming it.
+ * Returns the update event ids in patch order.
+ */
+export function updateArtifactsGuarded(
+  seedPath: string,
+  patches: GuardedPatch[],
+  author: Author,
+): string[] {
+  if (patches.length === 0) return []
+  const events = openSeedEvents(seedPath)
+  try {
+    return events.transactImmediate((locked) => {
+      for (const p of patches) {
+        const latest = latestEventId(locked, p.artifactId)
+        if (latest !== p.expectedParent) {
+          throw new CompostError(
+            'CONFLICT',
+            `Artifact ${p.artifactId.slice(0, 12)} changed since it was read: another event (${latest ?? 'none'}) landed after ${p.expectedParent}. Nothing was written — re-run the command so it applies to the artifact as it is now.`,
+          )
+        }
+      }
+      return patches.map(
+        (p) =>
+          emitUpdate(events, {
+            artifactKind: p.artifactKind,
+            artifactId: p.artifactId,
+            parentEventId: p.expectedParent,
+            author,
+            field: p.field,
+            before: p.before,
+            after: p.after,
+            ...(p.detail !== undefined ? { detail: p.detail } : {}),
+          }).id,
+      )
+    })
   } finally {
     events.close()
   }
