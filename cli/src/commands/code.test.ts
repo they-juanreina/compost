@@ -82,6 +82,7 @@ describe('compost code add|remove|assign', () => {
   let work: string
   let seed: string
   let prevCwd: string
+  let prevUser: string | undefined
   let h: string[]
   let code: { id: string; path: string; artifact_id: string }
   let draft: { id: string }
@@ -90,6 +91,9 @@ describe('compost code add|remove|assign', () => {
 
   beforeEach(() => {
     prevCwd = process.cwd()
+    prevUser = process.env.COMPOST_USER
+    // CI has no git identity; researcher writes refuse without one (ADR 0008).
+    process.env.COMPOST_USER = 'juan@example.com'
     work = mkdtempSync(join(tmpdir(), 'compost-code-cmd-'))
     seed = initSeed('demo', { cwd: work }).path
     h = ['one', 'two', 'three'].map(
@@ -113,6 +117,8 @@ describe('compost code add|remove|assign', () => {
   })
   afterEach(() => {
     process.chdir(prevCwd)
+    if (prevUser === undefined) delete process.env.COMPOST_USER
+    else process.env.COMPOST_USER = prevUser
     rmSync(work, { recursive: true, force: true })
   })
 
