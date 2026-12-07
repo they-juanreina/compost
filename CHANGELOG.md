@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+## v0.2.2 — 2026-12-07
+
+Ships the **analytic memos** milestone, bring-your-own caption import, and
+ingest provenance (ADR 0006). The plugin version now tracks the CLI
+(0.1.2 → 0.2.2), so AI-authored artifacts are stamped `claude-code:0.2.2:…`.
+
+Also lands the small core fixes from ADR 0007 / ADR 0008: `compost reject` and
+`compost list`, git-style researcher identity, deterministic replay, and the
+removal of the `query` / `synthesize` stubs. **Heads-up:** researcher writes now
+refuse when no identity is set — see *Changed* below for the one-line fix.
+
+Also in this release, landed after the version bump and before the first
+publish: **editing the evidence of an existing theme or code** — `compost theme
+add|remove` (#335) and `compost code add|remove|assign` (#346) — and a
+`compost reindex` / `compost status` report of code files whose `evidence:`
+line was hand-edited away from the ledger. 0.2.2 was versioned on 2026-11-11
+but never tagged or published; this is its first release.
+
+Opens the **analytic memos** milestone (#9): a first-class, provenance-bearing,
+*codable* interpretive artifact — the analyst's dated, evolving record (Saldaña;
+ADR 0004). Built on a recorded maintainer override (kill filter clears 1–3;
+"validated need" is grounded-but-not-demonstrated against the single-study
+dogfood — see [`docs/design-analytic-memos.md`](docs/design-analytic-memos.md)).
+The web surface is deliberately deferred (CLAUDE.md live tension).
+
 ### Added
 
 - **`compost code add|remove <code> --evidence <H-ids>`** and **`compost code
@@ -92,57 +117,6 @@
   desktop-app `mcpServers` snippet and a three-step checklist for the P3 spike.
   Refs #334.
 
-### Changed
-
-- **`compost agreement` follows evidence edits.** Machine codings were read
-  from `code` create events only. They now also include highlights an ai/agent
-  actor later added to a code, and drop highlights since removed. Seeds with no
-  evidence edits produce the same report as before.
-
-- `parseEvidence` (the `kind:ref` parser behind `create theme --evidence`) moved
-  from the CLI command into `cli/src/lib/themes.ts`, so `create theme` and
-  `theme add|remove` share one parser. No behavior change.
-- **Theme creation speaks `evidence` on MCP and web.** `compost_create_theme`
-  (MCP) and the web theme action now take `evidence` (`kind:ref`, code or
-  category), `codebook`, and `cross_lens` — the same names and syntax as
-  `compost create theme` and `compost_theme_add`. `codes` stays as a deprecated
-  alias for one release (code ids only); when both are passed, `evidence` wins,
-  exactly as in the CLI. Pays down the "web/MCP still speak `codes`" vocabulary
-  debt.
-
-### Fixed
-
-- MCP: the "compost CLI not found" hint told users to set `COMPOST_CLI` to
-  `dist/index.js` (which only exports `run()`); it now says `cli/bin/compost.js`.
-- Docs: `COMPOST_CLI` must point at `cli/bin/compost.js`. The previously
-  documented `cli/dist/index.js` only exports the entry point and exits
-  silently.
-
-- MCP server: `tools/list` now emits `annotations` (`readOnlyHint`; no
-  `destructiveHint`, so the spec default applies) so clients can tell read-only tools
-  from mutations; the server reports `PLUGIN_VERSION` instead of `0.0.0`; the
-  `serve` stub points at #133 (was closed #32). Refs #334.
-
-## v0.2.2 — 2026-11-11
-
-Ships the **analytic memos** milestone, bring-your-own caption import, and
-ingest provenance (ADR 0006). The plugin version now tracks the CLI
-(0.1.2 → 0.2.2), so AI-authored artifacts are stamped `claude-code:0.2.2:…`.
-
-Also lands the small core fixes from ADR 0007 / ADR 0008: `compost reject` and
-`compost list`, git-style researcher identity, deterministic replay, and the
-removal of the `query` / `synthesize` stubs. **Heads-up:** researcher writes now
-refuse when no identity is set — see *Changed* below for the one-line fix.
-
-Opens the **analytic memos** milestone (#9): a first-class, provenance-bearing,
-*codable* interpretive artifact — the analyst's dated, evolving record (Saldaña;
-ADR 0004). Built on a recorded maintainer override (kill filter clears 1–3;
-"validated need" is grounded-but-not-demonstrated against the single-study
-dogfood — see [`docs/design-analytic-memos.md`](docs/design-analytic-memos.md)).
-The web surface is deliberately deferred (CLAUDE.md live tension).
-
-### Added
-
 - **`compost reject <artifact-ref>`** (+ the `compost_reject` MCP tool) — the
   CLI verb over the existing `rejectArtifact` that CLAUDE.md and `memo --help`
   already promised (ADR 0007 P1). Same ref forms, `--seed`, `--researcher` and
@@ -210,6 +184,22 @@ The web surface is deliberately deferred (CLAUDE.md live tension).
 
 ### Changed
 
+- **`compost agreement` follows evidence edits.** Machine codings were read
+  from `code` create events only. They now also include highlights an ai/agent
+  actor later added to a code, and drop highlights since removed. Seeds with no
+  evidence edits produce the same report as before.
+
+- `parseEvidence` (the `kind:ref` parser behind `create theme --evidence`) moved
+  from the CLI command into `cli/src/lib/themes.ts`, so `create theme` and
+  `theme add|remove` share one parser. No behavior change.
+- **Theme creation speaks `evidence` on MCP and web.** `compost_create_theme`
+  (MCP) and the web theme action now take `evidence` (`kind:ref`, code or
+  category), `codebook`, and `cross_lens` — the same names and syntax as
+  `compost create theme` and `compost_theme_add`. `codes` stays as a deprecated
+  alias for one release (code ids only); when both are passed, `evidence` wins,
+  exactly as in the CLI. Pays down the "web/MCP still speak `codes`" vocabulary
+  debt.
+
 - **Deterministic replay order (ADR 0008 decision 3)** — every event fold and
   event lookup now orders by `(ts, id)` instead of `(ts, rowid)`. `rowid` is
   local insertion order and differs between machines once two ledgers are
@@ -239,6 +229,17 @@ The web surface is deliberately deferred (CLAUDE.md live tension).
   `compost search` + `compost chat`. `compost serve` remains a stub.
 
 ### Fixed
+
+- MCP: the "compost CLI not found" hint told users to set `COMPOST_CLI` to
+  `dist/index.js` (which only exports `run()`); it now says `cli/bin/compost.js`.
+- Docs: `COMPOST_CLI` must point at `cli/bin/compost.js`. The previously
+  documented `cli/dist/index.js` only exports the entry point and exits
+  silently.
+
+- MCP server: `tools/list` now emits `annotations` (`readOnlyHint`; no
+  `destructiveHint`, so the spec default applies) so clients can tell read-only tools
+  from mutations; the server reports `PLUGIN_VERSION` instead of `0.0.0`; the
+  `serve` stub points at #133 (was closed #32). Refs #334.
 
 - **Installs on Node 26 (Homebrew default); no more GC abort on long
   `reindex --vectors`.** `better-sqlite3` `^11` has no prebuilt for Node 26 and
