@@ -177,6 +177,10 @@ export function emitUpdate(
     field: string
     before: unknown
     after: unknown
+    /** Extra audit context recorded beside the patch (e.g. which highlights an
+     * evidence edit added, with their artifact_ids). The reducer applies only
+     * `after`; `field`/`before`/`after` always win over a same-named key here. */
+    detail?: Record<string, unknown>
   },
 ): Event {
   return writer.appendEvent({
@@ -186,7 +190,12 @@ export function emitUpdate(
     actor_type: params.author.actorType,
     actor_id: params.author.actorId,
     parent_event: params.parentEventId,
-    payload: { field: params.field, before: params.before, after: params.after },
+    payload: {
+      ...(params.detail ?? {}),
+      field: params.field,
+      before: params.before,
+      after: params.after,
+    },
     ...(params.author.model !== undefined ? { model: params.author.model } : {}),
     ...(params.author.promptHash !== undefined ? { prompt_hash: params.author.promptHash } : {}),
   })

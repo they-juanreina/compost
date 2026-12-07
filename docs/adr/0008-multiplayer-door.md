@@ -77,6 +77,14 @@ What would close the door:
 5. **References use `artifact_id`.** ADR 0005 / #317 is the main prerequisite for
    merging and moves up the queue. Until it lands, no new reference may be keyed
    on an `H-`/`M-` number.
+   - *Reading, 2026-12-04 (`compost code add|remove|assign`).* Code evidence is
+     stored as `H-` ids, as `create code` has always stored it. The verbs that
+     add evidence to an existing code keep that form, but every highlight an
+     edit adds or removes is also written to the `update` event with its
+     `artifact_id` (`added` / `removed`). The reference is therefore not keyed
+     on the `H-` number alone, and #317 can re-key it from the ledger without
+     guessing. This is the minimum any new `H-`/`M-` reference must do until
+     #317 lands. Memo evidence on `theme add` stays refused.
 6. **No state outside the ledger.** Anything that changes what a researcher sees
    as "the analysis" is an event. Purely presentational state is either derived
    on the fly (the theme board's auto-layout, ADR 0007) or not kept.
