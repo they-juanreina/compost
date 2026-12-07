@@ -1,5 +1,8 @@
-# Homebrew formula for compost. Lives in the tap repo they-juanreina/homebrew-tap
-# as Formula/compost.rb; kept here in-tree as the source of truth.
+# Homebrew formula for compost, meant for the tap repo they-juanreina/homebrew-tap
+# as Formula/compost.rb (that repo does not exist yet); kept here in-tree as the
+# source of truth. Bump url + sha256 after each npm release. Homebrew's npm
+# install refuses releases younger than 24h, so a fresh version only installs
+# the next day.
 #
 #   brew tap they-juanreina/tap
 #   brew install compost
@@ -9,15 +12,15 @@
 class Compost < Formula
   desc "Local-first, AI-first research analysis harness for coding agents and humans"
   homepage "https://github.com/they-juanreina/compost"
-  url "https://registry.npmjs.org/@they-juanreina/compost-cli/-/compost-cli-0.1.0.tgz"
+  url "https://registry.npmjs.org/@they-juanreina/compost-cli/-/compost-cli-0.2.2.tgz"
+  sha256 "bf35789bf14e5c481b17d76644e975e0b3c91d9c974c7aaf3ceccb51d79111cf"
   license "MIT"
-  version "0.1.0"
 
-  depends_on "node"
   depends_on "ffmpeg"
+  depends_on "node"
 
   def install
-    system "npm", "install", *Language::Node.local_npm_install_args, "."
+    system "npm", "install", *std_npm_args
     bin.install_symlink Dir["#{libexec}/bin/*"]
   end
 
@@ -33,6 +36,6 @@ class Compost < Formula
   end
 
   test do
-    assert_match "0.1.0", shell_output("#{bin}/compost --version")
+    assert_match version.to_s, shell_output("#{bin}/compost --version")
   end
 end
