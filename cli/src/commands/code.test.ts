@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, it } from 'node:test'
@@ -94,7 +94,8 @@ describe('compost code add|remove|assign', () => {
     prevUser = process.env.COMPOST_USER
     // CI has no git identity; researcher writes refuse without one (ADR 0008).
     process.env.COMPOST_USER = 'juan@example.com'
-    work = mkdtempSync(join(tmpdir(), 'compost-code-cmd-'))
+    // realpath: on macOS tmpdir() is /var/… but process.cwd() after chdir reports /private/var/…
+    work = realpathSync(mkdtempSync(join(tmpdir(), 'compost-code-cmd-')))
     seed = initSeed('demo', { cwd: work }).path
     h = ['one', 'two', 'three'].map(
       (text) =>
